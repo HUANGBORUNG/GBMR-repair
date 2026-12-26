@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>專業車務管理系統 (連動修復版)</title>
+    <title>專業車務管理系統 (連動修復版 + AI 拍照辨識)</title>
     <style>
         :root {
             --primary-color: #2c3e50;
@@ -106,6 +106,118 @@
         .tab-btn.active-repair { background: var(--accent-color); color: white; }
         .tab-btn.active-sale { background: var(--sale-color); color: white; }
 
+        /* 📸 AI 拍照辨識區塊樣式 */
+        .ai-camera-box {
+            background: #eef6ff;
+            border: 2px dashed #2980b9;
+            border-radius: 8px;
+            padding: 14px;
+            margin-bottom: 18px;
+        }
+        .ai-camera-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        .ai-camera-header h3 {
+            margin: 0;
+            font-size: 0.98rem;
+            color: #1f618d;
+        }
+        .btn-toggle-key {
+            background: #ffffff;
+            color: #2980b9;
+            border: 1px solid #2980b9;
+            padding: 4px 10px;
+            border-radius: 4px;
+            font-size: 0.8rem;
+            cursor: pointer;
+            font-weight: bold;
+        }
+        .ai-key-panel {
+            background: #ffffff;
+            border: 1px solid #d4e6f1;
+            border-radius: 6px;
+            padding: 10px;
+            margin-bottom: 10px;
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+        .ai-key-panel input {
+            flex: 1;
+            min-width: 180px;
+            padding: 8px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            font-size: 0.9rem;
+        }
+        .btn-save-key {
+            background: var(--primary-color);
+            color: white;
+            border: none;
+            padding: 8px 14px;
+            border-radius: 4px;
+            font-size: 0.85rem;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        .ai-camera-controls {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+        .btn-camera-label {
+            display: inline-block;
+            background: var(--info-color);
+            color: white;
+            padding: 10px 16px;
+            border-radius: 6px;
+            font-weight: bold;
+            font-size: 0.95rem;
+            cursor: pointer;
+            text-align: center;
+            flex: 1;
+            min-width: 140px;
+        }
+        .btn-analyze {
+            background: #e67e22;
+            color: white;
+            border: none;
+            padding: 10px 16px;
+            border-radius: 6px;
+            font-weight: bold;
+            font-size: 0.95rem;
+            cursor: pointer;
+            flex: 1;
+            min-width: 140px;
+        }
+        .btn-analyze:disabled {
+            background: #bdc3c7;
+            cursor: not-allowed;
+        }
+        #ocrPreviewImg {
+            max-width: 100%;
+            max-height: 260px;
+            border-radius: 6px;
+            margin-top: 10px;
+            border: 1px solid #ccc;
+            display: none;
+            object-fit: contain;
+            background: #fff;
+        }
+        #ocrStatus {
+            margin-top: 8px;
+            font-size: 0.88rem;
+            font-weight: bold;
+            color: #2c3e50;
+        }
+
         /* 智慧日期羅盤區 */
         .time-compass-box {
             background: #fdfefe;
@@ -165,6 +277,7 @@
 
         .btn-submit { width: 100%; color: white; border: none; padding: 14px; font-size: 1rem; font-weight: bold; border-radius: 4px; cursor: pointer; box-sizing: border-box; }
         .btn-submit.update-btn { background-color: var(--info-color) !important; }
+        .btn-cancel-edit { width: 100%; background-color: #95a5a6; color: white; border: none; padding: 10px; font-size: 0.95rem; font-weight: bold; border-radius: 4px; cursor: pointer; margin-top: 8px; }
 
         /* 統計面版樣式 */
         .stats-dashboard { margin-bottom: 25px; }
@@ -225,6 +338,7 @@
         .card-footer { display: flex; justify-content: space-between; align-items: center; border-top: 1px solid #edf2f7; padding-top: 8px; margin-top: 10px; }
         .btn-action-phone { color: #3182ce; text-decoration: underline; font-weight: bold; }
         .btn-action-edit { color: white; border: none; padding: 5px 8px; border-radius: 4px; cursor: pointer; font-size: 0.8rem; margin-right: 5px; }
+        .btn-delete { background-color: var(--danger-color); color: white; border: none; padding: 5px 8px; border-radius: 4px; cursor: pointer; font-size: 0.8rem; }
         .hidden { display: none !important; }
 
         @media screen and (max-width: 600px) {
@@ -266,6 +380,25 @@
 
     <!-- 1️⃣ 表單 A：售後維修系統 -->
     <form id="repairForm" class="repair-form">
+        <!-- 📸 新增：AI 拍照辨識工單自動填表區塊 -->
+        <div class="ai-camera-box">
+            <div class="ai-camera-header">
+                <h3>📸 AI 拍照辨識工單（自動填表）</h3>
+                <button type="button" class="btn-toggle-key" onclick="toggleKeyPanel()">⚙️ 設定 API Key</button>
+            </div>
+            <div id="aiKeyPanel" class="ai-key-panel hidden">
+                <input type="password" id="geminiApiKeyInput" placeholder="貼上你的 Gemini API Key（只存此手機瀏覽器）">
+                <button type="button" class="btn-save-key" onclick="saveGeminiKey()">儲存金鑰</button>
+            </div>
+            <div class="ai-camera-controls">
+                <label for="ocrCameraInput" class="btn-camera-label">📷 拍工單 / 選照片</label>
+                <input type="file" id="ocrCameraInput" accept="image/*" capture="environment" style="display:none;">
+                <button type="button" id="ocrAnalyzeBtn" class="btn-analyze" onclick="analyzeRepairOrder()" disabled>✨ 開始 AI 辨識</button>
+            </div>
+            <img id="ocrPreviewImg" alt="工單預覽縮圖">
+            <div id="ocrStatus">提示：拍照後點「開始 AI 辨識」，系統會自動忽略劃掉的項目並填入下方表格。</div>
+        </div>
+
         <div class="form-grid-basic">
             <div class="form-group">
                 <label for="carPlate">車牌號碼 *</label>
@@ -485,7 +618,7 @@
         <button class="btn-excel" id="exportBtn" onclick="exportToCSV()">📊 匯出完整 Excel (CSV)</button>
     </div>
 
-    <!-- 🌟 【高能修復重點】直接置頂！最顯眼、絕不失蹤的當前清單總計看板 🌟 -->
+    <!-- 🌟 置頂顯眼動態清單加總橫幅 🌟 -->
     <div class="live-total-banner" id="liveTotalBanner">
         當前列表加總 ➔ 總實收: $0 | 總淨利: $0
     </div>
@@ -536,12 +669,151 @@
     const SHOP_PASSWORD = "8888"; 
     let currentSystemMode = 'repair';
     
-    // compassFilterMode 的預設值直接綁定「看全部」，避免與當下真實今天 07-17 產生衝突當機
     let compassFilterMode = 'all';
     let compassFilterValue = ''; 
 
     let repairRecords = [];
     let saleRecords = JSON.parse(localStorage.getItem('proSaleRecords')) || [];
+
+    // 📸 AI 拍照辨識變數
+    let compressedOrderBase64 = "";
+
+    // 初始化讀取已存的 Gemini API Key
+    const savedGeminiKey = localStorage.getItem("gbmr_gemini_key");
+    if (savedGeminiKey) {
+        document.getElementById("geminiApiKeyInput").value = savedGeminiKey;
+    }
+
+    window.toggleKeyPanel = function() {
+        document.getElementById("aiKeyPanel").classList.toggle("hidden");
+    }
+
+    window.saveGeminiKey = function() {
+        const key = document.getElementById("geminiApiKeyInput").value.trim();
+        if (!key) { alert("請先貼上 Gemini API Key"); return; }
+        localStorage.setItem("gbmr_gemini_key", key);
+        alert("✅ API Key 已儲存在此裝置的瀏覽器中！");
+        document.getElementById("aiKeyPanel").classList.add("hidden");
+    }
+
+    // 監聽拍照／選圖並壓縮圖片
+    document.getElementById("ocrCameraInput").addEventListener("change", function(e) {
+        const file = e.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = function(event) {
+            const img = new Image();
+            img.onload = function() {
+                const maxWidth = 1024;
+                const scale = Math.min(1, maxWidth / img.width);
+                const canvas = document.createElement("canvas");
+                canvas.width = img.width * scale;
+                canvas.height = img.height * scale;
+                const ctx = canvas.getContext("2d");
+                ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+                const dataUrl = canvas.toDataURL("image/jpeg", 0.8);
+                compressedOrderBase64 = dataUrl.split(",")[1];
+
+                const preview = document.getElementById("ocrPreviewImg");
+                preview.src = dataUrl;
+                preview.style.display = "block";
+                document.getElementById("ocrAnalyzeBtn").disabled = false;
+                document.getElementById("ocrStatus").textContent = "✅ 照片已載入壓縮完成，請點擊「開始 AI 辨識」。";
+            };
+            img.src = event.target.result;
+        };
+        reader.readAsDataURL(file);
+    });
+
+    // 呼叫 Gemini 視覺 API 辨識手寫工單並自動填表
+    window.analyzeRepairOrder = async function() {
+        const apiKey = localStorage.getItem("gbmr_gemini_key");
+        if (!apiKey) {
+            document.getElementById("aiKeyPanel").classList.remove("hidden");
+            alert("請先點擊「設定 API Key」，填入並儲存你的 Gemini API Key！");
+            return;
+        }
+        if (!compressedOrderBase64) return;
+
+        const btn = document.getElementById("ocrAnalyzeBtn");
+        const status = document.getElementById("ocrStatus");
+        btn.disabled = true;
+        status.textContent = "⏳ AI 正在辨識手寫工單中，請稍候...";
+
+        const prompt = `請辨識這張機車維修手寫工單。
+規則：
+1. 忽略任何被劃掉、塗改作廢的項目與金額。
+2. 請只回傳純 JSON 格式，不要加任何說明文字或 Markdown 標記。
+JSON 欄位格式：
+{
+  "date": "YYYY-MM-DD（若工單無年份請用2026年，無日期請留空字串）",
+  "plate": "車牌號碼（英數大寫與連字號，例如 NQF-1997，無則留空字串）",
+  "model": "車型（例如 勁戰、Jet SL，無則留空字串）",
+  "phone": "電話（無則留空字串）",
+  "mileage": "里程數純數字（無則留空字串）",
+  "items": [
+    { "name": "維修或零件名稱", "qty": 1, "price": 單價純數字 }
+  ]
+}`;
+
+        try {
+            const res = await fetch(
+                `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`,
+                {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        contents: [{
+                            parts: [
+                                { text: prompt },
+                                { inline_data: { mime_type: "image/jpeg", data: compressedOrderBase64 } }
+                            ]
+                        }]
+                    })
+                }
+            );
+
+            const data = await res.json();
+            if (data.error) throw new Error(data.error.message);
+
+            let text = data.candidates[0].content.parts[0].text.trim();
+            text = text.replace(/^```json\s*/i, "").replace(/```$/, "").trim();
+            const result = JSON.parse(text);
+
+            // 自動填入基本欄位
+            if (result.plate) document.getElementById("carPlate").value = result.plate;
+            if (result.model) document.getElementById("carModel").value = result.model;
+            if (result.phone) document.getElementById("ownerPhone").value = result.phone;
+            if (result.mileage) document.getElementById("mileage").value = result.mileage;
+            if (result.date) document.getElementById("repairDate").value = result.date;
+
+            // 自動填入動態零件明細
+            if (Array.isArray(result.items) && result.items.length > 0) {
+                itemsContainer.innerHTML = "";
+                result.items.forEach(item => {
+                    const row = document.createElement("div");
+                    row.className = "item-row";
+                    row.innerHTML = `
+                        <input type="text" placeholder="零件名稱" class="item-name" value="${item.name || ''}">
+                        <input type="number" placeholder="數量" min="1" class="item-qty" value="${item.qty || 1}">
+                        <input type="number" placeholder="單件售價" min="0" class="item-price" value="${item.price || 0}">
+                        <input type="number" placeholder="單件成本" min="0" class="item-cost" value="0">
+                        <button type="button" class="btn-remove-item" onclick="removeItemRow(this)">✖ 刪除</button>
+                    `;
+                    itemsContainer.appendChild(row);
+                });
+                calculateFormPreview();
+            }
+
+            status.textContent = "✅ 辨識完成並已自動填表！請對照上方縮圖確認項目、補上成本後按儲存。";
+        } catch (err) {
+            status.textContent = "❌ 辨識失敗：" + err.message;
+        } finally {
+            btn.disabled = false;
+        }
+    }
 
     // 資料救援機制
     try {
@@ -745,9 +1017,8 @@
         document.getElementById('formTotalProfit').textContent = (formTotalRev - formTotalCost).toLocaleString();
     }
 
-    // --- 📊 財務大計算機面板 (【重要改造】中間那一排卡片，會自動鎖定並跟隨你日曆選定的焦點日期去計算！) ---
+    // --- 📊 財務大計算機面板 ---
     function calculateFinanceDashboard() {
-        // 💡 智慧連動焦點：如果你選了日曆 07-16，那所有的今日、本週、本月就全部自動改以 07-16 作為當下基準點去計算！
         let baseDate = new Date();
         if (compassFilterMode === 'day' && compassFilterValue) {
             baseDate = new Date(compassFilterValue);
@@ -762,7 +1033,6 @@
         document.getElementById('statMonthLabel').textContent = baseDateStr.substring(0, 7);
         document.getElementById('statYearLabel').textContent = focusYear + "年";
 
-        // 計算對應的週區間
         const currentDay = baseDate.getDay(); 
         const distanceToMonday = currentDay === 0 ? 6 : currentDay - 1; 
         const monday = new Date(baseDate); monday.setDate(baseDate.getDate() - distanceToMonday); monday.setHours(0,0,0,0);
@@ -806,7 +1076,6 @@
                 if (rYear === focusYear && Math.ceil((rDate.getMonth() + 1) / 3) === focusQuarter) { qRev += 佣金; qCust++; }
                 if (rYear === focusYear) { yRev += 佣金; yCust++; }
                 
-                // 品牌歸類
                 if (rYear === focusYear) {
                     let b = (record.saleBrand || "其他").trim();
                     if (brandStats[b] !== undefined) { brandStats[b].count++; brandStats[b].profit += 佣金; } 
@@ -880,7 +1149,6 @@
                 mobileCardsContainer.appendChild(card);
             });
 
-            // 🌟 核心升級：直接灌入置頂看得到的大看板 banner
             liveTotalBanner.innerHTML = `📊 當前篩選清單累計 ➔ 總實收: <span style="font-size:1.15rem; color:#117a65;">$${visibleTotalRev.toLocaleString()}</span> | 總淨利: <span style="font-size:1.15rem; color:var(--success-color);">$${visibleTotalProfit.toLocaleString()}</span>`;
 
         } else {
@@ -994,6 +1262,12 @@
         submitBtn.textContent = "💾 儲存並新增此筆維修紀錄"; submitBtn.className = "btn-submit";
         cancelEditBtn.classList.add('hidden'); repairForm.reset();
         document.getElementById('repairDate').valueAsDate = new Date();
+        // 順便清空預覽圖與辨識暫存
+        compressedOrderBase64 = "";
+        document.getElementById("ocrPreviewImg").style.display = "none";
+        document.getElementById("ocrPreviewImg").src = "";
+        document.getElementById("ocrAnalyzeBtn").disabled = true;
+        document.getElementById("ocrStatus").textContent = "提示：拍照後點「開始 AI 辨識」，系統會自動忽略劃掉的項目並填入下方表格。";
         itemsContainer.innerHTML = `
             <div class="item-row">
                 <input type="text" placeholder="零件名稱" required class="item-name">
